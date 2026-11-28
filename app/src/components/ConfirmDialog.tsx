@@ -7,12 +7,14 @@ interface Props {
   confirmLabel: string
   tone?: 'danger' | 'primary'
   busy?: boolean
+  /** Pulsante di conferma disattivato (es. finché non si spunta una casella). */
+  confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** Finestra di conferma che sale dal basso (raggiungibile con il pollice). */
-export function ConfirmDialog({ open, title, children, confirmLabel, tone = 'primary', busy, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, children, confirmLabel, tone = 'primary', busy, confirmDisabled, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -30,7 +32,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = 'pri
           <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>
             Annulla
           </button>
-          <button type="button" className={`btn ${tone === 'danger' ? 'btn--danger-solid' : 'btn--primary'}`} onClick={onConfirm} disabled={busy}>
+          <button type="button" className={`btn ${tone === 'danger' ? 'btn--danger-solid' : 'btn--primary'}`} onClick={onConfirm} disabled={busy || confirmDisabled}>
             {busy ? 'Attendi…' : confirmLabel}
           </button>
         </div>
