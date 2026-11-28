@@ -531,3 +531,8 @@ a { color: var(--sky); }
 .airport__child button { padding-left: 26px; }
 .airport__child .airport__code { color: var(--text-muted); }
 .flight__route { color: var(--text); font-weight: 600; letter-spacing: 0.02em; }
+
+/* Conferma esplicita */
+.dialog__body .muted p + p { margin-top: 10px; }
+.ack { display: flex; align-items: center; gap: 12px; margin-top: 14px; min-height: 48px; color: var(--text); cursor: pointer; }
+.ack input { width: 22px; height: 22px; accent-color: var(--rose); flex: none; }

@@ -78,6 +78,7 @@ function TripForm({ trip, source, trips }: { trip?: Trip; source?: Trip; trips: 
   const [submitted, setSubmitted] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteAck, setDeleteAck] = useState(false)
 
   const errors: TripFormErrors = useMemo(
     () => validateTrip(values, { trips, editingId: trip?.id, today, originalOutbound: trip?.outbound_date }),
@@ -284,13 +285,16 @@ function TripForm({ trip, source, trips }: { trip?: Trip; source?: Trip; trips: 
           <button type="button" className="btn btn--ghost btn--block" onClick={() => navigate(`/viaggi/nuovo?da=${trip!.id}`)}>
             Duplica viaggio
           </button>
-          {trip!.active ? (
-            <p className="muted small">Per eliminare il viaggio, prima disattivalo.</p>
-          ) : (
-            <button type="button" className="btn btn--danger btn--block" onClick={() => setConfirmDelete(true)}>
-              Elimina viaggio
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn--danger btn--block"
+            onClick={() => {
+              setDeleteAck(false)
+              setConfirmDelete(true)
+            }}
+          >
+            Elimina viaggio
+          </button>
         </section>
       )}
 
@@ -303,13 +307,22 @@ function TripForm({ trip, source, trips }: { trip?: Trip; source?: Trip; trips: 
       <ConfirmDialog
         open={confirmDelete}
         title="Eliminare il viaggio?"
-        confirmLabel="Elimina"
+        confirmLabel="Elimina definitivamente"
         tone="danger"
         busy={del.isPending}
+        confirmDisabled={!deleteAck}
         onConfirm={onDelete}
         onCancel={() => setConfirmDelete(false)}
       >
-        «{trip?.name}» e tutto il suo storico di prezzi verranno cancellati. L'operazione non si può annullare.
+        <p>
+          «{trip?.name}» e <strong>tutto il suo storico di prezzi</strong> verranno cancellati. L'operazione non si può annullare.
+        </p>
+        {trip?.active && <p className="warn-text small">Il viaggio è attivo: le rilevazioni si fermeranno.</p>}
+        <label className="ack">
+          <input type="checkbox" checked={deleteAck} onChange={(e) => setDeleteAck(e.target.checked)} />
+          <span>Ho capito, voglio eliminarlo</span>
+        </label>
+        <p className="faint small">Se vuoi solo smettere di seguirlo, puoi metterlo in pausa e conservare lo storico.</p>
       </ConfirmDialog>
     </form>
   )
