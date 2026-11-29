@@ -536,3 +536,24 @@ a { color: var(--sky); }
 .dialog__body .muted p + p { margin-top: 10px; }
 .ack { display: flex; align-items: center; gap: 12px; margin-top: 14px; min-height: 48px; color: var(--text); cursor: pointer; }
 .ack input { width: 22px; height: 22px; accent-color: var(--rose); flex: none; }
+
+/* Registro delle rilevazioni */
+.runlog { list-style: none; margin: 0 -4px; padding: 0; display: flex; flex-direction: column; }
+.runlog > li { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.runlog > li:first-child { border-top: 0; }
+.runlog__row {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 4px; min-height: 52px;
+  background: none; border: 0; text-align: left; cursor: pointer; color: var(--text);
+}
+.runlog__icon {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.8rem; font-weight: 700;
+}
+.runlog__icon--ok { background: color-mix(in srgb, var(--sage) 20%, var(--surface)); color: var(--sage); }
+.runlog__icon--warn { background: color-mix(in srgb, var(--butter) 20%, var(--surface)); color: var(--butter); }
+.runlog__icon--bad { background: color-mix(in srgb, var(--rose) 20%, var(--surface)); color: var(--rose); }
+.runlog__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.runlog__found { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.runlog__details { list-style: none; margin: 0 0 10px 38px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.runlog__trip { font-size: 0.875rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runlog__stale { margin: 0; }
