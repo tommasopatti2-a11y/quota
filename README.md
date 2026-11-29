@@ -5,7 +5,7 @@ Monitoraggio automatico dei prezzi dei voli con un'app mobile personale per cons
 | Parte | Dove | Cosa fa |
 |---|---|---|
 | Scraper | `flight_monitor.py`, `google_voli.py` + `.github/workflows/monitor.yml` | Due volte al giorno apre Google Voli con un browser (Chromium) per ogni data dei viaggi attivi e salva i prezzi su Supabase |
-| Database | `supabase/migrations/` | Postgres su Supabase (piano gratuito), con login e regole di accesso (RLS) |
+| Database | `supabase/migrations/` + `.github/workflows/migrazioni.yml` | Postgres su Supabase (piano gratuito), con login e regole di accesso (RLS); le nuove migrazioni si applicano da sole al merge su `main` |
 | App | `app/` | **Quota**, PWA installabile su Android: gestione viaggi e dashboard prezzi |
 
 La configurazione passo passo (Supabase, secret di GitHub, Cloudflare Pages, installazione sul telefono) è in [`docs/SETUP.md`](docs/SETUP.md).
