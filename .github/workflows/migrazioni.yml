@@ -7,6 +7,9 @@ on:
     paths: ['supabase/migrations/**', 'scripts/applica_migrazioni.sh', '.github/workflows/migrazioni.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: migrazioni-database
   cancel-in-progress: false
@@ -17,7 +20,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Scarica il repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Installa il client PostgreSQL
         run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
