@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ErrorState, Spinner } from '../../components/States'
+import { formatDayWeek } from '../../lib/format'
+import { supabase } from '../../lib/supabase'
+import type { Direction, SearchStatus } from '../../lib/types'
+import { tripErrorMessage, useTrips } from '../trips/api'
+
+interface RunRow {
+  run_at: string
+  trips: number
+  searches: number
+  ok: number
+  empty: number
+  error: number
+  found: number
+  saved: number
+}
+
+interface SearchRow {
+  trip_id: string
+  direction: Direction
+  flight_date: string
+  status: SearchStatus
+  found_count: number | null
+}
+
+const MAX_RUNS = 20
+const ORE_SENZA_RILEVAZIONI = 14
+
+const when = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
+const hour = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' })
+const nf = new Intl.NumberFormat('it-IT', { useGrouping: 'always' } as Intl.NumberFormatOptions)
+
+function esito(r: RunRow): { icon: string; tone: 'ok' | 'warn' | 'bad'; text: string } {
+  const lette = r.ok + r.empty
+  if (r.ok === 0) return { icon: '✕', tone: 'bad', text: 'Nessun volo trovato' }
+  if (r.error || r.empty) {
+    const parti = [r.error && `${r.error} non lette`, r.empty && `${r.empty} senza voli`].filter(Boolean)
+    return { icon: '!', tone: 'warn', text: `${lette}/${r.searches} date · ${parti.join(', ')}` }
+  }
+  return { icon: '✓', tone: 'ok', text: `${r.searches}/${r.searches} date` }
+}
+
+function RunDetails({ runAt }: { runAt: string }) {
+  const trips = useTrips().data ?? []
+  const q = useQuery({
+    queryKey: ['run-details', runAt],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('searches')
+        .select('trip_id,direction,flight_date,status,found_count')
+        .eq('run_at', runAt)
+        .order('flight_date')
+      if (error) throw error
+      return data as SearchRow[]
+    },
+  })
+  if (q.isPending) return <Spinner label="Carico il dettaglio…" />
+  if (q.isError) return <ErrorState message={tripErrorMessage(q.error)} onRetry={() => q.refetch()} />
+
+  const perViaggio = new Map<string, SearchRow[]>()
+  for (const s of q.data) perViaggio.set(s.trip_id, [...(perViaggio.get(s.trip_id) ?? []), s])
+  const righe = [...perViaggio].map(([id, xs]) => ({
+    id,
+    nome: trips.find((t) => t.id === id)?.name ?? 'Viaggio eliminato',
+    ok: xs.filter((s) => s.status === 'ok').length,
+    totale: xs.length,
+    voli: xs.reduce((a, s) => a + (s.found_count ?? 0), 0),
+    mancanti: xs.filter((s) => s.status !== 'ok'),
+  }))
+  righe.sort((a, b) => a.ok / a.totale - b.ok / b.totale || a.nome.localeCompare(b.nome))
+
+  return (
+    <ul className="runlog__details">
+      {righe.map((r) => (
+        <li key={r.id}>
+          <div className="row-between">
+            <span className="runlog__trip">{r.nome}</span>
+            <span className={`small ${r.ok === r.totale ? 'muted' : 'warn-text'}`}>
+              {r.ok}/{r.totale} date · {nf.format(r.voli)} voli
+            </span>
+          </div>
+          {r.mancanti.length > 0 && (
+            <p className="faint small">
+              {r.mancanti
+                .map((s) => `${s.direction === 'outbound' ? 'andata' : 'ritorno'} ${formatDayWeek(s.flight_date)} (${s.status === 'error' ? 'non letta' : 'nessun volo'})`)
+                .join(' · ')}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Registro compatto delle ultime rilevazioni dello scraper. */
+export function RunLog() {
+  const [aperta, setAperta] = useState<string | null>(null)
+  const q = useQuery({
+    queryKey: ['run-log'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('run_log').select('*').order('run_at', { ascending: false }).limit(MAX_RUNS)
+      if (error) throw error
+      return data as RunRow[]
+    },
+  })
+
+  return (
+    <section className="card stack">
+      <div>
+        <h2>Rilevazioni</h2>
+        <p className="faint small">Ultime {MAX_RUNS} esecuzioni · tocca una riga per il dettaglio</p>
+      </div>
+      {q.isPending ? (
+        <Spinner />
+      ) : q.isError ? (
+        <ErrorState message={tripErrorMessage(q.error)} onRetry={() => q.refetch()} />
+      ) : q.data.length === 0 ? (
+        <p className="muted small">Nessuna rilevazione ancora.</p>
+      ) : (
+        <>
+          {Date.now() - new Date(q.data[0].run_at).getTime() > ORE_SENZA_RILEVAZIONI * 3_600_000 && (
+            <p className="banner banner--warn runlog__stale">
+              Nessuna rilevazione da più di {ORE_SENZA_RILEVAZIONI} ore: controlla il workflow su GitHub Actions.
+            </p>
+          )}
+          <ul className="runlog">
+            {q.data.map((r) => {
+              const e = esito(r)
+              const d = new Date(r.run_at)
+              const open = aperta === r.run_at
+              return (
+                <li key={r.run_at}>
+                  <button className="runlog__row" onClick={() => setAperta(open ? null : r.run_at)} aria-expanded={open}>
+                    <span className={`runlog__icon runlog__icon--${e.tone}`} aria-hidden="true">
+                      {e.icon}
+                    </span>
+                    <span className="runlog__main">
+                      <span>
+                        {when.format(d)}, {hour.format(d)}
+                      </span>
+                      <span className="faint small">
+                        {e.text} · {r.trips} {r.trips === 1 ? 'viaggio' : 'viaggi'}
+                      </span>
+                    </span>
+                    <span className="runlog__found">
+                      <strong>{nf.format(r.found)}</strong>
+                      <span className="faint small">voli</span>
+                    </span>
+                  </button>
+                  {open && <RunDetails runAt={r.run_at} />}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}

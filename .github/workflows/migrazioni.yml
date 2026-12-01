@@ -1,0 +1,28 @@
+name: Migrazioni database
+
+# Applica a Supabase i nuovi file di supabase/migrations/ quando arrivano su main.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', 'scripts/applica_migrazioni.sh', '.github/workflows/migrazioni.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: migrazioni-database
+  cancel-in-progress: false
+
+jobs:
+  applica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v4
+
+      - name: Installa il client PostgreSQL
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+
+      - name: Applica le migrazioni
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: scripts/applica_migrazioni.sh

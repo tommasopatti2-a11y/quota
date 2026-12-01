@@ -6,7 +6,7 @@ Tempo stimato: 20–30 minuti, una volta sola.
 ## 1. Supabase
 
 1. Crea un account su <https://supabase.com> e un nuovo progetto (regione consigliata: *Central EU (Frankfurt)*). Annota la password del database in un posto sicuro.
-2. **SQL editor → New query**: esegui (*Run*) uno alla volta, in ordine, i file di `supabase/migrations/` (`0001_schema.sql`, `0002_grants.sql`, …).
+2. **SQL editor → New query**: esegui (*Run*) uno alla volta, in ordine, i file di `supabase/migrations/` (`0001_schema.sql`, `0002_grants.sql`, …). Solo la prima volta: in seguito le nuove migrazioni vengono applicate in automatico (vedi il passo 2 bis).
 3. **Authentication → Users → Add user → Create new user**: inserisci la tua email e una password robusta, spunta *Auto confirm user*.
 4. Copia lo **User UID** dell'utente appena creato ed esegui nel SQL editor:
    ```sql
@@ -28,6 +28,16 @@ Nel repository: **Settings → Secrets and variables → Actions → New reposit
 |---|---|
 | `SUPABASE_URL` | Project URL |
 | `SUPABASE_SECRET_KEY` | secret key |
+
+### 2 bis. Migrazioni automatiche del database
+
+Il workflow **Migrazioni database** applica da solo a Supabase i nuovi file di `supabase/migrations/` quando arrivano su `main`, e registra quelli già eseguiti nella tabella `public.schema_migrations`. Gli serve un secret in più:
+
+1. In Supabase, nella pagina del progetto, premi **Connect** (in alto) → scheda **Connection String** → tipo **URI**, metodo **Session pooler**. La connessione diretta non è raggiungibile da GitHub Actions, che non usa IPv6.
+2. Copia la stringa (`postgresql://postgres.<rif>:[YOUR-PASSWORD]@aws-0-<regione>.pooler.supabase.com:5432/postgres`) e sostituisci `[YOUR-PASSWORD]` con la password del database. Se non la ricordi: **Project Settings → Database → Reset database password**.
+3. Su GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `SUPABASE_DB_URL`, valore la stringa completa.
+
+Per un'esecuzione manuale: **Actions → Migrazioni database → Run workflow**.
 
 I vecchi secret `GCP_SA_KEY` e `SHEET_ID` non servono più e possono essere eliminati.
 Per una prima prova: **Actions → Monitoraggio voli → Run workflow** (dopo aver creato almeno un viaggio).

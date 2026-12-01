@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useAuth } from '../auth/AuthProvider'
 import { persister } from '../../lib/queryClient'
+import { RunLog } from './RunLog'
 
 export function AccountScreen() {
   const { state, signOut } = useAuth()
@@ -19,6 +20,7 @@ export function AccountScreen() {
   return (
     <>
       <ScreenHeader title="Account" />
+      <RunLog />
       <section className="card stack">
         <div>
           <p className="field__label">Accesso effettuato come</p>
