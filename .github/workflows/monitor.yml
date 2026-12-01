@@ -12,17 +12,30 @@ concurrency:
   group: monitoraggio-voli
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write # solo per il passo "Mantieni attivo il workflow"
+
 jobs:
   run-monitor:
     runs-on: ubuntu-latest
     timeout-minutes: 150
 
     steps:
+      # Nei repository pubblici GitHub sospende i workflow programmati dopo 60 giorni
+      # senza attività. Riattivarlo a ogni esecuzione azzera il conteggio, senza
+      # bisogno di commit fittizi.
+      - name: Mantieni attivo il workflow
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/monitor.yml/enable"
+
       - name: Scarica il repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configura Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: pip
@@ -32,7 +45,7 @@ jobs:
 
       # Lo scraper apre Google Voli con un browser vero (vedi google_voli.py).
       - name: Recupera Chromium dalla cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
