@@ -95,8 +95,27 @@ function RunDetails({ runAt }: { runAt: string }) {
 }
 
 /** Registro compatto delle ultime rilevazioni dello scraper. */
+const CHIAVE_ESPANSA = 'quota-rilevazioni-espansa'
+const leggiEspansa = () => {
+  try {
+    return localStorage.getItem(CHIAVE_ESPANSA) !== '0'
+  } catch {
+    return true
+  }
+}
+
 export function RunLog() {
   const [aperta, setAperta] = useState<string | null>(null)
+  const [espansa, setEspansa] = useState(leggiEspansa)
+  const cambiaEspansa = () =>
+    setEspansa((v) => {
+      try {
+        localStorage.setItem(CHIAVE_ESPANSA, v ? '0' : '1')
+      } catch {
+        /* ignora */
+      }
+      return !v
+    })
   const q = useQuery({
     queryKey: ['run-log'],
     queryFn: async () => {
@@ -108,10 +127,17 @@ export function RunLog() {
 
   return (
     <section className="card stack">
-      <div>
-        <h2>Rilevazioni</h2>
-        <p className="faint small">Ultime {MAX_RUNS} esecuzioni · tocca una riga per il dettaglio</p>
-      </div>
+      <button className="runlog__head" onClick={cambiaEspansa} aria-expanded={espansa}>
+        <span>
+          <h2>Rilevazioni</h2>
+          <span className="faint small">
+            {espansa ? `Ultime ${MAX_RUNS} esecuzioni · tocca una riga per il dettaglio` : 'Tocca per vedere le ultime esecuzioni'}
+          </span>
+        </span>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className={`runlog__chev${espansa ? ' is-open' : ''}`}>
+          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
       {q.isPending ? (
         <Spinner />
       ) : q.isError ? (
@@ -126,13 +152,17 @@ export function RunLog() {
             </p>
           )}
           <ul className="runlog">
-            {q.data.map((r) => {
+            {(espansa ? q.data : q.data.slice(0, 1)).map((r) => {
               const e = esito(r)
               const d = new Date(r.run_at)
               const open = aperta === r.run_at
               return (
                 <li key={r.run_at}>
-                  <button className="runlog__row" onClick={() => setAperta(open ? null : r.run_at)} aria-expanded={open}>
+                  <button
+                    className="runlog__row"
+                    onClick={() => (espansa ? setAperta(open ? null : r.run_at) : cambiaEspansa())}
+                    aria-expanded={espansa && open}
+                  >
                     <span className={`runlog__icon runlog__icon--${e.tone}`} aria-hidden="true">
                       {e.icon}
                     </span>
@@ -149,7 +179,7 @@ export function RunLog() {
                       <span className="faint small">voli</span>
                     </span>
                   </button>
-                  {open && <RunDetails runAt={r.run_at} />}
+                  {open && espansa && <RunDetails runAt={r.run_at} />}
                 </li>
               )
             })}

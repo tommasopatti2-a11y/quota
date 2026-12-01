@@ -557,3 +557,10 @@ a { color: var(--sky); }
 .runlog__details { list-style: none; margin: 0 0 10px 38px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .runlog__trip { font-size: 0.875rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runlog__stale { margin: 0; }
+.runlog__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  background: none; border: 0; padding: 0; text-align: left; color: var(--text); cursor: pointer; min-height: 44px;
+}
+.runlog__head > span { display: flex; flex-direction: column; gap: 2px; }
+.runlog__chev { color: var(--text-faint); flex: none; transition: transform .15s; }
+.runlog__chev.is-open { transform: rotate(180deg); }
