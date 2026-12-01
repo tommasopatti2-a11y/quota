@@ -59,6 +59,13 @@ python flight_monitor.py --prova FCO GLA 2027-08-10 4
 
 Le modifiche allo schema sono file numerati in `supabase/migrations/`. Al merge su `main`, il workflow **Migrazioni database** (`scripts/applica_migrazioni.sh`) esegue quelli nuovi, ciascuno in un'unica transazione, e li registra in `public.schema_migrations`. Richiede il secret `SUPABASE_DB_URL` (vedi `docs/SETUP.md`).
 
+## Test
+
+- **Scraper:** `python -m pytest tests`. Usa una risposta reale di Google Voli salvata in `tests/fixtures/` e simula Google e Supabase nel flusso completo, log anonimi compresi.
+- **App:** `cd app && npx playwright test`. Test end-to-end su un telefono Android emulato con Supabase simulato (`app/e2e/mock.ts`): viaggi, città, gruppi, duplicazione, eliminazione, dashboard, registro delle rilevazioni.
+
+Il workflow **Test** li esegue a ogni pull request e su `main`.
+
 ## Sviluppo locale
 
 ```bash

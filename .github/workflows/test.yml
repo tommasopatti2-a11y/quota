@@ -1,0 +1,46 @@
+name: Test
+
+# Eseguiti a ogni pull request e su main: nessun dato reale, nessun secret.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scraper:
+    name: Scraper (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  app:
+    name: App (tipi, build, end-to-end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Controllo dei tipi
+        run: npx tsc -b
+      - name: Installa Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test end-to-end (Supabase simulato)
+        run: npx playwright test
