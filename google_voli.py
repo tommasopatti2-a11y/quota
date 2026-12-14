@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+from urllib.parse import urlparse
 
 from fast_flights.model import Flights
 from fast_flights.parser import parse_js
@@ -101,6 +102,26 @@ def unisci(voli: list[Flights]) -> list[Flights]:
             visti.add(k)
             out.append(f)
     return out
+
+
+def descrivi_pagina(page, html: str) -> str:
+    """Descrizione anonima di una pagina inattesa: dominio, percorso, titolo e segnali
+    noti (consenso cookie, verifica anti-robot). Mai i parametri della ricerca."""
+    u = urlparse(page.url)
+    try:
+        titolo = re.sub(r"\s+", " ", page.title())[:60]
+    except Exception:  # noqa: BLE001
+        titolo = "?"
+    segnali = [
+        nome
+        for nome, schema in (
+            ("consenso", r"consent\.google|Prima di continuare|Before you continue"),
+            ("captcha", r"recaptcha|unusual traffic|traffico insolito"),
+            ("javascript", r"enable JavaScript|attiva JavaScript"),
+        )
+        if re.search(schema, html, re.I)
+    ]
+    return f"{u.netloc}{u.path} «{titolo}»" + (f" [{', '.join(segnali)}]" if segnali else "")
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +224,7 @@ class GoogleVoli:
             if not voli:
                 self._salva_debug(page, url, html, list(testi.values()))
                 if html_payload is None and not testi:
-                    raise GoogleBloccato(f"pagina senza dati ({len(html)} byte)")
+                    raise GoogleBloccato(f"pagina senza dati ({len(html)} byte; {descrivi_pagina(page, html)})")
                 if testi and not con_dati:
                     # Risposta corta senza payload: tipico limite di frequenza di Google.
                     estratto = re.sub(r"\s+", " ", next(iter(testi.values())))[:160]

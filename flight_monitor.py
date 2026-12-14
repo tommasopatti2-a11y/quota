@@ -39,6 +39,9 @@ from google_voli import GoogleBloccato, GoogleVoli
 PAUSA_SECONDI = 5.0
 MAX_TENTATIVI = 3
 ATTESE_RIPROVA = (15, 45)  # secondi prima del 2° e del 3° tentativo
+# Dopo tante ricerche bloccate di fila Google sta respingendo tutto: si smette di
+# insistere per questa rilevazione (si chiude in pochi minuti invece di ore).
+SOGLIA_BLOCCHI_DI_FILA = 6
 MAX_RISULTATI_PER_DATA = 10
 MAX_RISULTATI_CITTA = 15  # viaggi tra città: più combinazioni di aeroporti
 # Pesi delle priorità (€/ora, € per scalo, a persona): devono coincidere con
@@ -311,20 +314,28 @@ def crea_query(origine: str, destinazione: str, data_volo: date, passeggeri: int
 def cerca_data(gv: GoogleVoli, origine: str, destinazione: str, data_volo: date, passeggeri: int):
     """Ritorna (status, voli scelti, voli trovati da Google, errore, link)."""
     link = crea_query(origine, destinazione, data_volo, passeggeri).url()
+    if getattr(gv, "bloccate_di_fila", 0) >= SOGLIA_BLOCCHI_DI_FILA:
+        return "error", [], 0, "Saltata: Google sta bloccando tutte le ricerche", link
     ultimo_errore = None
+    bloccata = False
     for tentativo in range(1, MAX_TENTATIVI + 1):
         try:
             trovati = [v for v in (estrai_volo(x) for x in gv.cerca(link, accetta_parziale=tentativo == MAX_TENTATIVI)) if v is not None]
             limite = MAX_RISULTATI_CITTA if origine in CITTA or destinazione in CITTA else MAX_RISULTATI_PER_DATA
             voli = seleziona_alternative(trovati, passeggeri, limite)
+            gv.bloccate_di_fila = 0
             return ("ok" if voli else "empty"), voli, len(trovati), None, link
         except Exception as e:  # noqa: BLE001
+            bloccata = isinstance(e, GoogleBloccato)
             ultimo_errore = f"{type(e).__name__}: {e}"[:500]
             print(f"  tentativo {tentativo}/{MAX_TENTATIVI} fallito: {ultimo_errore}")
             if not isinstance(e, GoogleBloccato) and tentativo == 1:
                 traceback.print_exc()
             if tentativo < MAX_TENTATIVI:
                 time.sleep(ATTESE_RIPROVA[tentativo - 1])
+    gv.bloccate_di_fila = getattr(gv, "bloccate_di_fila", 0) + 1 if bloccata else 0
+    if gv.bloccate_di_fila == SOGLIA_BLOCCHI_DI_FILA:
+        print(f"!! {SOGLIA_BLOCCHI_DI_FILA} ricerche bloccate di fila: salto le restanti di questa rilevazione.")
     return "error", [], 0, ultimo_errore, link
 
 
