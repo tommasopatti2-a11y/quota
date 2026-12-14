@@ -1,0 +1,24 @@
+name: Diagnostica Google Voli
+
+# Una sola ricerca di prova su una tratta pubblica qualsiasi, senza database:
+# serve a capire in pochi minuti se e come Google sta rispondendo allo scraper.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Ricerca di prova (Roma → Londra tra 60 giorni)
+        run: python flight_monitor.py --prova ROM LON "$(date -d '+60 days' +%F)" 1

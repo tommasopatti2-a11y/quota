@@ -48,9 +48,9 @@ VIAGGIO = {"id": "abcdef1234567890", "name": "Segreto", "origin": "FCO", "destin
            "outbound_date": "2099-08-10", "return_date": "2099-08-23", "window_days": 1, "passengers": 4}
 
 
-def esegui(monkeypatch, viaggi):
+def esegui(monkeypatch, viaggi, google=GoogleFinto):
     db = DbFinto(viaggi)
-    monkeypatch.setattr(fm, "GoogleVoli", GoogleFinto)
+    monkeypatch.setattr(fm, "GoogleVoli", google)
     monkeypatch.setattr(fm, "Supabase", lambda url, key: db)
     monkeypatch.setattr(fm, "PAUSA_SECONDI", 0)
     monkeypatch.setattr(fm, "ATTESE_RIPROVA", (0, 0))
@@ -85,3 +85,21 @@ def test_viaggio_passato_viene_disattivato(monkeypatch):
     assert codice == 0
     assert db.aggiornamenti == [("trips", {"id": "eq.abcdef1234567890"}, {"active": False})]
     assert "searches" not in db.scritture
+
+
+class GoogleSempreBloccato(GoogleFinto):
+    def cerca(self, url, accetta_parziale=True):
+        self.chiamate += 1
+        raise g.GoogleBloccato("pagina senza dati")
+
+
+def test_interruttore_dopo_troppi_blocchi(monkeypatch, capsys):
+    gv = GoogleSempreBloccato()
+    lungo = {**VIAGGIO, "window_days": 5}  # 22 ricerche
+    codice, db = esegui(monkeypatch, [lungo], google=lambda: gv)
+    searches = db.scritture["searches"]
+    assert len(searches) == 22 and all(s["status"] == "error" for s in searches)
+    # Solo le prime SOGLIA ricerche vengono tentate (3 tentativi ciascuna), le altre saltate.
+    assert gv.chiamate == fm.SOGLIA_BLOCCHI_DI_FILA * fm.MAX_TENTATIVI
+    assert sum("Saltata" in (s["error"] or "") for s in searches) == 22 - fm.SOGLIA_BLOCCHI_DI_FILA
+    assert codice == 1  # nessuna ricerca riuscita: il job risulta fallito e GitHub avvisa
