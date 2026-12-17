@@ -68,6 +68,9 @@ def test_rilevazione_completa_con_ritentativi(monkeypatch, capsys):
     assert all(s["status"] == "ok" and s["found_count"] == 1 for s in searches)
     r = db.scritture["results"][0]
     assert (r["origin_airport"], r["destination_airport"]) == ("FCO", "GLA")
+    # Stato della rilevazione per l'app: "running" all'avvio, "done" alla fine.
+    assert db.scritture["scrape_runs"][0]["status"] == "running"
+    assert db.aggiornamenti[-1][0] == "scrape_runs" and db.aggiornamenti[-1][2]["status"] == "done"
     assert r["price"] == 168 and r["passengers"] == 4
 
 
@@ -103,3 +106,4 @@ def test_interruttore_dopo_troppi_blocchi(monkeypatch, capsys):
     assert gv.chiamate == fm.SOGLIA_BLOCCHI_DI_FILA * fm.MAX_TENTATIVI
     assert sum("Saltata" in (s["error"] or "") for s in searches) == 22 - fm.SOGLIA_BLOCCHI_DI_FILA
     assert codice == 1  # nessuna ricerca riuscita: il job risulta fallito e GitHub avvisa
+    assert db.aggiornamenti[-1][2]["status"] == "blocked"

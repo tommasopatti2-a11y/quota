@@ -339,6 +339,18 @@ def cerca_data(gv: GoogleVoli, origine: str, destinazione: str, data_volo: date,
     return "error", [], 0, ultimo_errore, link
 
 
+def registra_rilevazione(db, azione: str, valori: dict, run_at: str | None = None) -> None:
+    """Stato della rilevazione per l'app (tabella scrape_runs). Un errore qui non deve
+    fermare lo scraper: al massimo l'app non mostrerà l'etichetta "in corso"."""
+    try:
+        if azione == "insert":
+            db.insert("scrape_runs", [valori])
+        else:
+            db.update("scrape_runs", {"run_at": f"eq.{run_at}"}, valori)
+    except Exception as e:  # noqa: BLE001
+        print(f"  (stato della rilevazione non registrato: {type(e).__name__})")
+
+
 def etichetta(viaggio: dict) -> str:
     """Identificativo breve del viaggio per i log pubblici (senza nome, tratta o date)."""
     return f"viaggio {str(viaggio['id'])[:8]}"
@@ -436,6 +448,8 @@ def esegui_monitoraggio() -> int:
         da_cercare.append(viaggio)
 
     if da_cercare:
+        registra_rilevazione(db, "insert", {"run_at": run_at, "status": "running", "trips": len(da_cercare)})
+        bloccata = False
         with GoogleVoli() as gv:
             for viaggio in da_cercare:
                 print(f"\n--- {etichetta(viaggio)} ---")
@@ -446,6 +460,11 @@ def esegui_monitoraggio() -> int:
                     esito = {"error": 1}
                 for k, v in esito.items():
                     totale[k] = totale.get(k, 0) + v
+            bloccata = getattr(gv, "bloccate_di_fila", 0) >= SOGLIA_BLOCCHI_DI_FILA
+        registra_rilevazione(db, "update", {
+            "status": "blocked" if bloccata else "done",
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+        }, run_at)
 
     print(f"\nRiepilogo: {totale}")
     # Fallisce il job (notifica di GitHub) solo se non è riuscita nessuna ricerca.
