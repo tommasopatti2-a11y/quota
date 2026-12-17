@@ -564,3 +564,4 @@ a { color: var(--sky); }
 .runlog__head > span { display: flex; flex-direction: column; gap: 2px; }
 .runlog__chev { color: var(--text-faint); flex: none; transition: transform .15s; }
 .runlog__chev.is-open { transform: rotate(180deg); }
+.runlog__icon--run { background: color-mix(in srgb, var(--sky) 20%, var(--surface)); color: var(--sky); animation: pulse 1.4s ease-in-out infinite; }

@@ -15,6 +15,8 @@ interface RunRow {
   error: number
   found: number
   saved: number
+  run_status: 'running' | 'done' | 'blocked' | null
+  planned_trips: number | null
 }
 
 interface SearchRow {
@@ -27,13 +29,26 @@ interface SearchRow {
 
 const MAX_RUNS = 20
 const ORE_SENZA_RILEVAZIONI = 14
+// Oltre questo tempo una rilevazione ancora "running" è stata interrotta da GitHub (limite 150 min).
+const MINUTI_MAX_RILEVAZIONE = 160
 
 const when = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
 const hour = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' })
 const nf = new Intl.NumberFormat('it-IT', { useGrouping: 'always' } as Intl.NumberFormatOptions)
 
-function esito(r: RunRow): { icon: string; tone: 'ok' | 'warn' | 'bad'; text: string } {
+type Tono = 'ok' | 'warn' | 'bad' | 'run'
+
+function esito(r: RunRow): { icon: string; tone: Tono; text: string } {
   const lette = r.ok + r.empty
+  const viaggi = r.planned_trips ? `${r.trips}/${r.planned_trips} viaggi` : null
+  if (r.run_status === 'running') {
+    const minuti = (Date.now() - new Date(r.run_at).getTime()) / 60_000
+    if (minuti < MINUTI_MAX_RILEVAZIONE) {
+      return { icon: '…', tone: 'run', text: `In corso · ${viaggi ?? `${r.trips} viaggi`} · ${lette}/${r.searches} date finora` }
+    }
+    return { icon: '✕', tone: 'bad', text: `Interrotta prima della fine · ${lette}/${r.searches} date` }
+  }
+  if (r.run_status === 'blocked') return { icon: '✕', tone: 'bad', text: `Bloccata da Google · ${lette}/${r.searches} date` }
   if (r.ok === 0) return { icon: '✕', tone: 'bad', text: 'Nessun volo trovato' }
   if (r.error || r.empty) {
     const parti = [r.error && `${r.error} non lette`, r.empty && `${r.empty} senza voli`].filter(Boolean)
@@ -123,6 +138,8 @@ export function RunLog() {
       if (error) throw error
       return data as RunRow[]
     },
+    // Mentre una rilevazione è in corso il registro si aggiorna da solo ogni minuto.
+    refetchInterval: (query) => (query.state.data?.some((r) => r.run_status === 'running') ? 60_000 : false),
   })
 
   return (
@@ -171,7 +188,7 @@ export function RunLog() {
                         {when.format(d)}, {hour.format(d)}
                       </span>
                       <span className="faint small">
-                        {e.text} · {r.trips} {r.trips === 1 ? 'viaggio' : 'viaggi'}
+                        {e.tone === 'run' ? e.text : `${e.text} · ${r.trips} ${r.trips === 1 ? 'viaggio' : 'viaggi'}`}
                       </span>
                     </span>
                     <span className="runlog__found">
