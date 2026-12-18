@@ -22,3 +22,16 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Ricerca di prova (Roma → Londra tra 60 giorni)
         run: python flight_monitor.py --prova ROM LON "$(date -d '+60 days' +%F)" 1
+
+      - name: Richieste della pagina (stessa tratta di prova)
+        if: always()
+        run: python scripts/diagnostica_rete.py ROM LON "$(date -d '+60 days' +%F)" diagnostica
+
+      # Solo la tratta di prova ROM → LON: nessun dato dei viaggi reali.
+      - name: Salva screenshot e pagina
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: diagnostica-google
+          path: diagnostica/
+          retention-days: 3
