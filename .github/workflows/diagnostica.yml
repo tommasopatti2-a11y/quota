@@ -27,6 +27,10 @@ jobs:
         if: always()
         run: python scripts/diagnostica_rete.py ROM LON "$(date -d '+60 days' +%F)" diagnostica
 
+      - name: Formato dell'indirizzo di ricerca
+        if: always()
+        run: python scripts/diagnostica_url.py ROM LON "$(date -d '+60 days' +%F)"
+
       # Solo la tratta di prova ROM → LON: nessun dato dei viaggi reali.
       - name: Salva screenshot e pagina
         if: always()
