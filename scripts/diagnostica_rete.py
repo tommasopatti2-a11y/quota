@@ -30,6 +30,10 @@ with sync_playwright() as pw:
             richieste.append((req.method, r.status, urlparse(r.url).netloc, urlparse(r.url).path[-80:], n))
 
     page.on("response", registra)
+    errori = []
+    page.on("pageerror", lambda e: errori.append(f"pageerror: {str(e)[:300]}"))
+    page.on("console", lambda m: errori.append(f"console.{m.type}: {m.text[:300]}") if m.type in ("error", "warning") else None)
+    print("Browser:", browser.version)
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_timeout(20_000)
     voli = page.eval_on_selector_all("li", "ls => ls.filter(l => /€/.test(l.innerText) && /\\d{1,2}:\\d{2}/.test(l.innerText)).length")
@@ -39,6 +43,11 @@ with sync_playwright() as pw:
     print("Richieste XHR/fetch:")
     for r in richieste:
         print("  ", *r)
+    print("Errori degli script:")
+    for e in errori[:20]:
+        print("  ", e)
+    testo = page.inner_text("body")[:600].replace("\n", " | ")
+    print("Testo visibile:", testo)
     page.screenshot(path=str(cartella / "pagina.png"), full_page=True)
     (cartella / "pagina.html").write_text(page.content(), encoding="utf-8")
     browser.close()
